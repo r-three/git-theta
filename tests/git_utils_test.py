@@ -1,10 +1,11 @@
 """Tests for git_utils.py"""
 
 import os
+from unittest.mock import AsyncMock
 
 import pytest
 
-from git_theta import git_utils
+from git_theta import async_utils, git_utils
 
 
 def test_add_theta_gitattributes_empty_file():
@@ -292,3 +293,29 @@ def test_read_write_gitattributes_read_write_round_trip(gitattributes, tmp_path)
         new_atts = new_f.read()
 
     assert old_atts == new_atts
+
+
+@pytest.mark.parametrize(
+    ("stderr", "diagnostic"),
+    [
+        (b"Error cleaning Git LFS object\r\n", "Error cleaning Git LFS object"),
+        (b"", "no diagnostic output"),
+        (b"Could not open \xff", "Could not open \ufffd"),
+    ],
+    ids=["text", "empty", "non-utf8"],
+)
+def test_git_lfs_clean_reports_subprocess_error(monkeypatch, stderr, diagnostic):
+    command = ["git", "lfs", "clean"]
+    completed = async_utils.CompletedAsyncProcess(
+        args=command, returncode=2, stdout=b"", stderr=stderr
+    )
+    run_process = AsyncMock(return_value=completed)
+    monkeypatch.setattr(async_utils, "subprocess_run", run_process)
+
+    with pytest.raises(ValueError) as error:
+        async_utils.run(git_utils.git_lfs_clean(b"parameters"))
+
+    assert str(error.value) == f"git lfs clean failed with exit code 2: {diagnostic}"
+    run_process.assert_awaited_once_with(
+        command, input=b"parameters", capture_output=True
+    )

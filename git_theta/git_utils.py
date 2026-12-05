@@ -369,6 +369,12 @@ async def git_lfs_clean(file_contents: bytes) -> str:
     out = await async_utils.subprocess_run(
         ["git", "lfs", "clean"], input=file_contents, capture_output=True
     )
+    if out.returncode != 0:
+        diagnostic = six.ensure_text(out.stderr or b"", errors="replace").strip()
+        raise ValueError(
+            f"git lfs clean failed with exit code {out.returncode}: "
+            f"{diagnostic or 'no diagnostic output'}"
+        )
     return out.stdout.decode("utf-8")
 
 
