@@ -85,11 +85,28 @@ async def run_map(
     func: MapTask,
     max_concurrency: int = -1,
 ) -> Dict[K, Any]:
-    """Run async function on K, V pairs, return map with result as new value."""
+    """Run an async function on K, V pairs and return the resulting map.
+
+    Cancel and await sibling tasks before propagating a failure.
+    """
     if max_concurrency > 0:
         sem = asyncio.Semaphore(max_concurrency)
         func = functools.partial(limited_concurrency, f=func, sem=sem)
-    return dict(await asyncio.gather(*(func(k, v) for k, v in mapping.items())))
+
+    tasks = []
+    group = None
+    try:
+        for key, value in mapping.items():
+            tasks.append(asyncio.ensure_future(func(key, value)))
+        group = asyncio.gather(*tasks)
+        # Route caller cancellation through the same cleanup as worker failures.
+        return dict(await asyncio.shield(group))
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        cleanup = (*tasks, group) if group is not None else tasks
+        await asyncio.gather(*cleanup, return_exceptions=True)
+        raise
 
 
 @dataclasses.dataclass
