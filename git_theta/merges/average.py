@@ -220,7 +220,8 @@ class AverageOursOriginal(Average):
 class AverageTheirsOriginal(Average):
     DESCRIPTION = f"Average {TEXT_STYLE.format_who('their')} change and the {TEXT_STYLE.format_who('original')} parameter together."
     NAME = "average-theirs-original"
-    SHORT_CUT = "avg-to"
+    SHORT_CUT = "avg-bo"
+    SHORT_CUT_ALIASES = ("avg-to",)
     INACTIVE_STATES = frozenset(
         {
             # Need a change in B

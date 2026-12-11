@@ -140,7 +140,9 @@ def make_short_cuts(
             continue
         # Otherwise give them the next number.
         # Triggers for [A ∧ B, A ∧ ¬B, ¬A ∧ ¬B]
-        short_cuts[action] = handler
+        while str(action) in short_cuts or str(action) in reserved:
+            action += 1
+        short_cuts[str(action)] = handler
         action += 1
     return short_cuts
 
@@ -154,6 +156,15 @@ def filter_actions(
         for kb, action in actions.items()
         if state not in action.INACTIVE_STATES
     }
+
+
+def with_short_cut_aliases(actions: Dict[str, merges.Merge]) -> Dict[str, merges.Merge]:
+    """Accept older shortcuts without overriding an active action."""
+    inputs = actions.copy()
+    for handler in actions.values():
+        for alias in handler.SHORT_CUT_ALIASES:
+            inputs.setdefault(alias, handler)
+    return inputs
 
 
 def build_menu(
@@ -272,9 +283,10 @@ def merge(args):
             continue
 
         # Enumerate the actions you can take based on the state of the params.
-        available_actions = filter_actions(state, short_cuts)
-        # Add a quit action.
-        available_actions["q"] = "quit"
+        menu_actions = filter_actions(state, short_cuts)
+        available_actions = with_short_cut_aliases(menu_actions)
+        # Add a quit action to the accepted inputs and the displayed menu.
+        available_actions["q"] = menu_actions["q"] = "quit"
         # A Trie for prefix loop up of available action commands.
         available_prefixes = Trie.from_iterable(available_actions)
 
@@ -285,7 +297,7 @@ def merge(args):
             "Actions:",
         ]
         # Add allowed actions.
-        text.extend(build_menu(available_actions))
+        text.extend(build_menu(menu_actions))
         # Input prompt.
         text.append("𝜃 ")
         text = HTML("\n".join(text))
