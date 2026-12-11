@@ -72,6 +72,7 @@ class Merge(metaclass=PrintableABCMeta):
     SHORT_CUT: str = (
         NotImplemented  # A Request keyboard shortcut to use during merging.
     )
+    SHORT_CUT_ALIASES: Tuple[str, ...] = ()
     INACTIVE_STATES: FrozenSet[
         utils.DiffState
     ] = frozenset()  # States where this action will not appear in the menu.

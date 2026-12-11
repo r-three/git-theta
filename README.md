@@ -217,6 +217,9 @@ Contributors can also develop their own updated versions of a model by forking t
 If different versions of a model are created on different branches or repositories, Git-Theta will handle merging them.
 When `git merge` is run and there is a merge conflict between two histories of a model, Git-Theta will automatically open its merge tool.
 Git-Theta's merge tool currently supports basic resolution patterns like choosing the parameters from one of the models or merging parameter groups via averaging.
+
+In the merge menu, `a` refers to your branch, `b` to the other branch, and `o` to their common ancestor. Use `ta`, `tb`, or `to` to take one version. Use `avg-ab`, `avg-ao`, or `avg-bo` to average two versions. The earlier shortcuts `tu`, `tt`, and `avg-to` still work.
+
 For more sophisticated merges, the environment variable `GIT_THETA_MANUAL_MERGE` can be set to true when performing the merge operation, i.e.
 
 ```bash
