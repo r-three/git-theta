@@ -127,6 +127,10 @@ setup(
             "safetensors = git_theta.checkpoints.safetensors_checkpoint:SafeTensorsCheckpoint",
             "safetensors-checkpoint = git_theta.checkpoints.safetensors_checkpoint:SafeTensorsCheckpoint",
         ],
+        "git_theta.plugins.checkpoints_sniff": [
+            "flax = git_theta.checkpoints.sniffers:is_flax",
+            "safetensors = git_theta.checkpoints.sniffers:is_safetensors",
+        ],
         "git_theta.plugins.updates": [
             "dense = git_theta.updates.dense:DenseUpdate",
             "sparse = git_theta.updates.sparse:SparseUpdate",
