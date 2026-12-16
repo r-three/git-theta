@@ -70,6 +70,11 @@ git add model.pt
 git commit
 ```
 
+Git operations detect `.safetensors` and Flax `.msgpack` checkpoint files by
+extension. Git Theta continues to use the PyTorch handler for filenames that
+match no detector. Set `GIT_THETA_CHECKPOINT_TYPE` to a handler name to choose
+it explicitly.
+
 ## Storing updates efficiently
 
 Additionally, `git theta add` can be used instead of `git add` to provide optional extra information, including e.g., the checkpoint format with `--checkpoint-type`, the [`Update`](https://github.com/r-three/git-theta/tree/main/git_theta/updates) used to update parameters with `--update-type`, and the location of auxiliary information/data for the update with `--update-path`.

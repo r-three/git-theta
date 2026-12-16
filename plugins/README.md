@@ -32,6 +32,12 @@ setup(
 Note: user plug-in packages can have any name as long as they register the
 `"git_theta.plugins.checkpoints"` entry point.
 
+To support filename detection, register a `git_theta.plugins.checkpoints_sniff`
+entry point with the same name as the checkpoint handler. The entry point must
+load a callable that accepts a filename and returns whether it matches. Base the
+decision on the filename alone so the detector also works with Git's standard
+input stream.
+
 ## Using a Plugin
 
 Having a plug-in installed will give `git_theta` access to the checkpoint class it provides.

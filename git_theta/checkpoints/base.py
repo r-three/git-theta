@@ -3,7 +3,8 @@
 import os
 import sys
 from abc import ABCMeta, abstractmethod
-from typing import Optional
+from pathlib import Path
+from typing import Optional, Type, Union
 
 import numpy as np
 
@@ -111,49 +112,75 @@ class Checkpoint(dict, metaclass=ABCMeta):
         return added, removed, modified
 
 
-def get_checkpoint_handler_name(checkpoint_type: Optional[str] = None) -> str:
+def get_checkpoint_handler_name(
+    checkpoint_type: Optional[str] = None,
+    *,
+    checkpoint_path: Optional[Union[str, os.PathLike]] = None,
+) -> str:
     """Get the name of the checkpoint handler to use.
 
     Order of precedence is
     1. `checkpoint_type` argument
-    2. `$GIT_THETA_CHECKPOINT_TYPE` environment variable
-    3. default value (currently pytorch)
+    2. Checkpoint type for the path being checked out by the Python API
+    3. `$GIT_THETA_CHECKPOINT_TYPE` environment variable
+    4. Filename detection, falling back to pytorch
 
     Parameters
     ----------
     checkpoint_type
-        Name of the checkpoint handler
+        Name of the checkpoint handler, or `sniff` to detect it.
+    checkpoint_path
+        Filename passed to installed checkpoint detectors.
 
     Returns
     -------
     str
         Name of the checkpoint handler
     """
-    # TODO(bdlester): Find a better way to include checkpoint type information
-    # in git clean filters that are run without `git theta add`.
-    # TODO: Don't default to pytorch once other checkpoint formats are supported.
-    return checkpoint_type or utils.EnvVarConstants.CHECKPOINT_TYPE
+    if not checkpoint_type and checkpoint_path is not None:
+        if Path(checkpoint_path).as_posix() == os.environ.get(
+            "GIT_THETA_CHECKOUT_PATH"
+        ):
+            checkpoint_type = os.environ.get("GIT_THETA_CHECKOUT_TYPE")
+    checkpoint_type = checkpoint_type or utils.EnvVarConstants.CHECKPOINT_TYPE
+    if checkpoint_type != "sniff":
+        return checkpoint_type
+    if checkpoint_path is None:
+        return "pytorch"
+
+    filename = os.fspath(checkpoint_path)
+    sniffers = entry_points(group="git_theta.plugins.checkpoints_sniff")
+    matches = [plugin.name for plugin in sniffers if plugin.load()(filename)]
+    if len(matches) > 1:
+        raise ValueError(
+            f"Multiple checkpoint handlers match {filename!r}: "
+            f"{', '.join(sorted(matches))}. "
+            "Set GIT_THETA_CHECKPOINT_TYPE to a registered handler."
+        )
+    return matches[0] if matches else "pytorch"
 
 
-def get_checkpoint_handler(checkpoint_type: Optional[str] = None) -> Checkpoint:
-    """Get the checkpoint handler either by name or from an environment variable.
-
-    Gets the checkpoint handler either for the `checkpoint_type` argument or
-    `$GIT_THETA_CHECKPOINT_TYPE` environment variable.
-
-    Defaults to pytorch when neither are defined.
+def get_checkpoint_handler(
+    checkpoint_type: Optional[str] = None,
+    *,
+    checkpoint_path: Optional[Union[str, os.PathLike]] = None,
+) -> Type[Checkpoint]:
+    """Get a checkpoint handler by explicit name or filename detection.
 
     Parameters
     ----------
     checkpoint_type
         Name of the checkpoint handler
+    checkpoint_path
+        Filename used for detection when the handler name is `sniff`.
 
     Returns
     -------
-    Checkpoint
-        The checkpoint handler (usually an instance of `git_theta.checkpoints.Checkpoint`).
-        Returned handler may be defined in a user installed plugin.
+    Type[Checkpoint]
+        The checkpoint handler class, which may come from an installed plugin.
     """
-    checkpoint_type = get_checkpoint_handler_name(checkpoint_type)
+    checkpoint_type = get_checkpoint_handler_name(
+        checkpoint_type, checkpoint_path=checkpoint_path
+    )
     discovered_plugins = entry_points(group="git_theta.plugins.checkpoints")
     return discovered_plugins[checkpoint_type].load()

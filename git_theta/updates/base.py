@@ -65,12 +65,10 @@ class IncrementalUpdate(Update):
         self.update_names: utils.Trie = None
         # Flatten the side-loaded information into a of string keys to arrays.
         if update_data:
+            handler = checkpoints.get_checkpoint_handler(checkpoint_path=update_data)
             self.update_information = {
                 "/".join(k): v
-                for k, v in checkpoints.get_checkpoint_handler()
-                .from_file(update_data)
-                .flatten()
-                .items()
+                for k, v in handler.from_file(update_data).flatten().items()
             }
             self.update_names = utils.Trie.from_iterable(self.update_information.keys())
         self.logger = logging.getLogger("git_theta")

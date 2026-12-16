@@ -2,12 +2,21 @@
 
 import io
 import sys
+from pathlib import Path
 from typing import Optional, Union
 
 import git
 
 import git_theta
-from git_theta import checkpoints, filters, git_utils, metadata, utils
+from git_theta import checkpoints, filters, git_utils, metadata
+
+
+def _checkout_checkpoint(repo, reference, path, checkpoint_type):
+    with repo.git.custom_environment(
+        GIT_THETA_CHECKOUT_PATH=Path(path).as_posix(),
+        GIT_THETA_CHECKOUT_TYPE=checkpoint_type,
+    ):
+        repo.git.checkout(reference)
 
 
 def save_to_git(
@@ -36,7 +45,9 @@ def save_to_git(
     """
     repo = git_utils.get_git_repo()
     # Convert the deep learning framework native state dict into our checkpoint format.
-    checkpoint_handler = checkpoints.get_checkpoint_handler(checkpoint_type)
+    checkpoint_handler = checkpoints.get_checkpoint_handler(
+        checkpoint_type, checkpoint_path=path
+    )
     ckpt = checkpoint_handler.from_framework(state_dict)
     # Convert the checkpoint into the cleaned metadata file.
     metadata = filters.clean(ckpt, repo, path)
@@ -60,7 +71,7 @@ def save_to_git(
         # Commit directly from python
         sha = repo.index.commit(commit_msg)
     if checkout:
-        repo.git.checkout(sha)
+        _checkout_checkpoint(repo, sha, path, checkpoint_type)
     if tag is not None:
         repo.create_tag(tag, ref=sha)
     return sha
@@ -87,17 +98,15 @@ def load_from_git(
       The loaded model in the checkpoint native format.
     """
     repo = git_utils.get_git_repo()
-    # Set the checkpoint type env variable so that it respects the user input.
-    utils.EnvVarConstants.CHECKPOINT_TYPE = checkpoint_type
     # Look up the metadata for this checkpoint in git.
     metadata_blob = git_utils.get_file_version(repo, path, sha_or_tag)
     # Build the metadata object from the blob data.
     metadata_obj = metadata.Metadata.from_file(metadata_blob.data_stream)
     # Convert the metadata into a checkpoint with weights.
-    ckpt = filters.smudge(metadata_obj, repo, path)
+    ckpt = filters.smudge(metadata_obj, repo, path, checkpoint_type=checkpoint_type)
     # Checkout the commit we are loading from so the state on disk matches the
     # state in memory
     if checkout:
-        repo.git.checkout(sha_or_tag)
+        _checkout_checkpoint(repo, sha_or_tag, path, checkpoint_type)
     # Convert the checkpoint to the native state dict.
     return ckpt.to_framework()

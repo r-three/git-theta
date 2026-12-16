@@ -1,6 +1,7 @@
 """Clean and Filter functions."""
 
 import logging
+from typing import Optional
 
 import git
 import numpy as np
@@ -141,9 +142,16 @@ def clean(
 # TODO: Now that we have this as a separate function, us it (instead of
 # `subprocess.run`) in the manual merge escape hatch.
 def smudge(
-    cleaned_metadata: metadata.Metadata, repo: git.Repo, path: str
+    cleaned_metadata: metadata.Metadata,
+    repo: git.Repo,
+    path: str,
+    *,
+    checkpoint_type: Optional[str] = None,
 ) -> checkpoints.Checkpoint:
     """Convert cleaned `Metadata` to a `Checkpoint`."""
+    checkpoint_handler = checkpoints.get_checkpoint_handler(
+        checkpoint_type, checkpoint_path=path
+    )
     curr_metadata = cleaned_metadata.flatten()
 
     async def _smudge(param_keys, param_metadata):
@@ -163,5 +171,4 @@ def smudge(
         )
     )
 
-    checkpoint_handler = checkpoints.get_checkpoint_handler()
     return checkpoint_handler(model_dict).unflatten()

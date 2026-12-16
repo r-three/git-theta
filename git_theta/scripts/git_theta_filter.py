@@ -37,7 +37,7 @@ def run_clean(args):
     logger = logging.getLogger("git_theta")
     logger.debug(f"Running clean filter on {args.file}")
     repo = git_utils.get_git_repo()
-    checkpoint_handler = checkpoints.get_checkpoint_handler()
+    checkpoint_handler = checkpoints.get_checkpoint_handler(checkpoint_path=args.file)
     if EnvVarConstants.LOW_MEMORY:
         logger.warning(
             "Running Git-Theta in low memory mode. No concurrency is supported and the original checkout value will be transiently stored in a temporary file."

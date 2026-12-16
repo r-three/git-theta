@@ -2,6 +2,7 @@
 
 import operator as op
 import os
+from importlib.metadata import EntryPoint
 
 import helpers
 import numpy as np
@@ -42,3 +43,55 @@ def test_get_checkpoint_handler_safetensors():
     for alias in ("safetensors", "safetensors-checkpoint"):
         out = checkpoints.get_checkpoint_handler(alias)
         assert out == safetensors_checkpoint.SafeTensorsCheckpoint
+
+
+@pytest.mark.parametrize("filename", ["model.safetensors", "MODEL.SAFETENSORS"])
+def test_detect_handler_from_filename(monkeypatch, tmp_path, filename):
+    monkeypatch.delenv("GIT_THETA_CHECKPOINT_TYPE", raising=False)
+    handler = checkpoints.get_checkpoint_handler(checkpoint_path=tmp_path / filename)
+    assert handler is safetensors_checkpoint.SafeTensorsCheckpoint
+
+
+def test_explicit_handler_overrides_detection(monkeypatch):
+    monkeypatch.setenv("GIT_THETA_CHECKPOINT_TYPE", "sniff")
+    handler = checkpoints.get_checkpoint_handler(
+        "safetensors", checkpoint_path="unrecognized.ckpt"
+    )
+    assert handler is safetensors_checkpoint.SafeTensorsCheckpoint
+
+
+@pytest.mark.parametrize("filename", [None, "model.pt", "unrecognized.ckpt"])
+def test_detection_falls_back_to_pytorch(monkeypatch, filename):
+    monkeypatch.delenv("GIT_THETA_CHECKPOINT_TYPE", raising=False)
+    assert (
+        checkpoints.get_checkpoint_handler_name(checkpoint_path=filename) == "pytorch"
+    )
+
+
+def test_environment_overrides_detection(monkeypatch):
+    monkeypatch.setenv("GIT_THETA_CHECKPOINT_TYPE", "pytorch")
+    handler_name = checkpoints.get_checkpoint_handler_name(
+        checkpoint_path="model.safetensors"
+    )
+    assert handler_name == "pytorch"
+
+
+def test_detect_flax_from_filename(monkeypatch):
+    monkeypatch.delenv("GIT_THETA_CHECKPOINT_TYPE", raising=False)
+    assert (
+        checkpoints.get_checkpoint_handler_name(checkpoint_path="flax_model.msgpack")
+        == "flax"
+    )
+
+
+def test_ambiguous_detection_lists_matching_handlers(monkeypatch):
+    monkeypatch.setenv("GIT_THETA_CHECKPOINT_TYPE", "sniff")
+    group = "git_theta.plugins.checkpoints_sniff"
+    detector = "git_theta.checkpoints.sniffers:is_safetensors"
+    entries = [
+        EntryPoint(name="safetensors", value=detector, group=group),
+        EntryPoint(name="external", value=detector, group=group),
+    ]
+    monkeypatch.setattr(checkpoints.base, "entry_points", lambda **kwargs: entries)
+    with pytest.raises(ValueError, match="external, safetensors"):
+        checkpoints.get_checkpoint_handler_name(checkpoint_path="model.safetensors")
