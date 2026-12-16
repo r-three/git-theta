@@ -55,8 +55,7 @@ class Average(Merge):
             params.get_update_serializer()
         )
         theta_metadata = metadata.ThetaMetadata("dense", None)
-        # Dense only needs these two...
-        lfs_metadata = async_utils.run(update_handler.write(averaged, param_name))
+        lfs_metadata, _ = async_utils.run(update_handler.write(averaged, param_name))
         return metadata.ParamMetadata(
             lfs_metadata=lfs_metadata,
             tensor_metadata=tensor_metadata,
@@ -82,7 +81,7 @@ class Average(Merge):
         paramA = self.read_parameter(paramA, param_name, path)
         # Load the other parameter
         paramB = self.read_parameter(paramB, param_name, path)
-        result = self.average(alpha * paramA, (1 - alpha) * paramB)
+        result = np.sum((alpha * paramA, (1 - alpha) * paramB), axis=0)
         return self.write_merged(result, param_name)
 
     @classmethod
@@ -139,8 +138,9 @@ class AverageAll(Average):
         paramB = self.read_parameter(paramB, param_name, path)
         # Load the original parameter
         paramO = self.read_parameter(paramO, param_name, path)
-        result = self.average(
-            alpha1 * paramA, alpha2 * paramB, (1 - alpha1 - alpha2) * paramO
+        result = np.sum(
+            (alpha1 * paramA, alpha2 * paramB, (1 - alpha1 - alpha2) * paramO),
+            axis=0,
         )
         return self.write_merged(result, param_name)
 
@@ -201,7 +201,7 @@ class AverageOursOriginal(Average):
         paramA = self.read_parameter(paramA, param_name, path)
         # Load the original parameter
         paramO = self.read_parameter(paramO, param_name, path)
-        result = self.average(alpha * paramA, (1 - alpha) * paramO)
+        result = np.sum((alpha * paramA, (1 - alpha) * paramO), axis=0)
         return self.write_merged(result, param_name)
 
     @classmethod
@@ -255,7 +255,7 @@ class AverageTheirsOriginal(Average):
         paramB = self.read_parameter(paramB, param_name, path)
         # Load the original parameter
         paramO = self.read_parameter(paramO, param_name, path)
-        result = self.average(alpha * paramB, (1 - alpha) * paramO)
+        result = np.sum((alpha * paramB, (1 - alpha) * paramO), axis=0)
         return self.write_merged(result, param_name)
 
     @classmethod

@@ -1,7 +1,7 @@
 """Class managing dense parameter updates."""
 
 import logging
-from typing import Any, Optional
+from typing import Any, Tuple
 
 from git_theta import git_utils, metadata
 from git_theta.updates import Update
@@ -25,7 +25,9 @@ class DenseUpdate(Update):
         self.logger.debug(f"Finished Read Dense update for {param_name}")
         return tensor
 
-    async def write(self, param, param_keys, *args, **kwargs) -> metadata.LfsMetadata:
+    async def write(
+        self, param, param_keys, *args, **kwargs
+    ) -> Tuple[metadata.LfsMetadata, None]:
         param_name = "/".join(param_keys)
         self.logger.debug(f"Writing Dense update for {param_name}")
         self.logger.debug(f"Starting Serializing {param_name}")
